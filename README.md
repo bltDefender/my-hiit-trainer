@@ -15,12 +15,17 @@ Keine Google-Dienste, kein Spotify-SDK, keine Tracker. Alle Bibliotheken sind An
 
 ## Bauen
 
-Voraussetzungen: JDK 17 und Android SDK (API 35). Gradle-Wrapper liegt bei.
+Voraussetzungen: JDK 17, Android SDK (API 35), bash, curl, python3 und `rsvg-convert` (librsvg) oder ImageMagick.
+
+Im Repo liegen nur Text und Quellen. Bilder und die Wrapper-JAR werden geladen:
 
 ```
+bash scripts/setup.sh        # lädt Wrapper-JAR und Fotos, erzeugt die Zeichnungen
 ./gradlew assembleDebug      # Debug-APK: app/build/outputs/apk/debug/
 ./gradlew assembleRelease    # signierte Release-APK (siehe unten)
 ```
+
+`scripts/setup.sh` prüft jede geladene Datei gegen eine feste SHA-256-Summe (`scripts/photos.lock`, Wrapper-Hash im Skript). Die Fotos kommen von einem festen Commit der Datenbank free-exercise-db. Wiederholen ist unkritisch, `--force` lädt alles neu. Der Gradle-Build ruft das Skript selbst auf, wenn die Bilder fehlen. Nur die Wrapper-JAR muss vor dem ersten `./gradlew` da sein, sonst nimmst du ein installiertes `gradle`.
 
 ### Release signieren
 
@@ -41,6 +46,7 @@ Ohne diese Datei baut `assembleRelease` eine unsignierte APK.
 
 ## Veröffentlichen mit F-Droid
 
+0. Für den F-Droid-Build gehört `bash scripts/setup.sh` in den `prebuild`-Schritt der Metadaten. Es sind keine Binärdateien eingecheckt.
 1. Release auf GitHub anlegen (Tag zum Beispiel `v1.0`) und die APK anhängen.
 2. In `app/build.gradle.kts` `versionCode` und `versionName` erhöhen, bevor du taggst.
 3. F-Droid-Metadaten liegen unter `fastlane/metadata/android/de-DE/`.
@@ -52,7 +58,7 @@ Noch nicht festgelegt. Für F-Droid brauchst du eine freie Lizenz, zum Beispiel 
 
 ## Bildquellen
 
-Die Übungsfotos stammen aus der Datenbank free-exercise-db (Unlicense, gemeinfrei). Die Zeichnungen in `app/src/main/assets/img/` sind selbst erstellt.
+Die Übungsfotos stammen aus der Datenbank free-exercise-db (Unlicense, gemeinfrei) und werden beim Setup geladen. Die Zeichnungen sind selbst erstellt und entstehen aus `scripts/make_drawings.py`.
 
 ## Bekannte Grenzen
 

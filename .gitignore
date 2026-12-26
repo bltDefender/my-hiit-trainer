@@ -9,3 +9,7 @@ app/build/
 *.iml
 .DS_Store
 captures/
+
+# Wird von scripts/setup.sh geladen bzw. erzeugt, nicht eingecheckt
+app/src/main/assets/img/
+gradle/wrapper/gradle-wrapper.jar

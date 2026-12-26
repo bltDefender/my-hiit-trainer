@@ -53,7 +53,11 @@ fun AssetImage(path: String, description: String, modifier: Modifier = Modifier)
         if (value == null) {
             val loaded = withContext(Dispatchers.IO) {
                 try {
-                    ctx.assets.open(path).use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                    // Große Fotos (ab 800 px Breite) halbiert laden, das spart Speicher.
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    ctx.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
+                    val opts = BitmapFactory.Options().apply { inSampleSize = if (bounds.outWidth >= 800) 2 else 1 }
+                    ctx.assets.open(path).use { BitmapFactory.decodeStream(it, null, opts)?.asImageBitmap() }
                 } catch (e: Exception) {
                     null
                 }

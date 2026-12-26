@@ -68,6 +68,15 @@ android {
     }
 }
 
+// Lädt fehlende Bilder und den Gradle-Wrapper (siehe scripts/setup.sh). Übersprungen, wenn alles da ist.
+val fetchAssets by tasks.registering(Exec::class) {
+    val imgDir = layout.projectDirectory.dir("src/main/assets/img").asFile
+    val script = rootProject.file("scripts/setup.sh")
+    onlyIf { !imgDir.isDirectory || (imgDir.listFiles()?.size ?: 0) < 62 }
+    commandLine("bash", script.absolutePath)
+}
+tasks.named("preBuild") { dependsOn(fetchAssets) }
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.ui:ui")
