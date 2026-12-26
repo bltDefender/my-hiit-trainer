@@ -41,6 +41,7 @@ class TrainerCore(
     private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
     private val fadeStepMs: Long = 70L,
     private val startLoop: Boolean = true,
+    private val wallClock: () -> Long = { System.currentTimeMillis() },
 ) {
     var app by mutableStateOf(store.load(catalog))
         private set
@@ -83,6 +84,22 @@ class TrainerCore(
     fun update(f: (AppState) -> AppState) {
         app = f(app)
         store.save(app)
+    }
+
+    // ---------- Pläne ----------
+
+    fun newPlan() = update { Plans.create(it, wallClock(), Plans.newId()) }
+    fun copyPlan() = update { Plans.copy(it, Plans.newId()) }
+    fun deletePlan(id: String) = update { Plans.delete(it, id) }
+    fun selectPlan(id: String) = update { Plans.select(it, id) }
+    fun editPlan(f: (Plan) -> Plan) = update { Plans.edit(it, f) }
+    fun toggleSel(id: String, on: Boolean) = update { Plans.toggleSel(it, id, on) }
+    fun applySel() = update { Plans.applySel(it) }
+    fun resetSel() = update { Plans.resetSel(it) }
+
+    /** Schaltet eine Übung direkt im Plan um (Auswahl im Plan-Dialog). */
+    fun togglePlanExercise(id: String, on: Boolean) = update { a ->
+        Plans.edit(a) { p -> p.copy(ex = if (on) (if (p.ex.contains(id)) p.ex else p.ex + id) else p.ex - id) }
     }
 
     // ---------- Training ----------
@@ -324,7 +341,7 @@ class TrainerCore(
 
     fun sessionText(): String {
         val rows = app.hist.filter { it.sid == sessionId }
-        return "HIIT-Training ${dateText(System.currentTimeMillis())}\n" + rows.joinToString("\n") { histLine(it, false) }
+        return "HIIT-Training ${dateText(wallClock())}, Plan ${app.plan.name}\n" + rows.joinToString("\n") { histLine(it, false) }
     }
 
     fun historyText(): String =
