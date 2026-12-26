@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -61,9 +62,18 @@ fun CatalogScreen(core: TrainerCore) {
         item {
             Text("Katalog", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(
-                "${app.sel.size} von ${cat.exercises.size} gewählt",
+                "Plan: ${app.plan.name}, ${fmtAt(app.plan.at)}",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Text(
+                "${app.sel.size} von ${cat.exercises.size} gewählt" +
+                    if (Plans.pending(app)) ", noch nicht im Plan" else ", entspricht dem Plan",
+                color = if (Plans.pending(app)) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { core.applySel() }, enabled = Plans.pending(app)) { Text("In Plan übernehmen") }
+                OutlinedButton(onClick = { core.resetSel() }, enabled = Plans.pending(app)) { Text("Zurücksetzen") }
+            }
             OutlinedTextField(
                 value = q, onValueChange = { q = it }, singleLine = true,
                 label = { Text("Suchen") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -89,9 +99,7 @@ fun CatalogScreen(core: TrainerCore) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
                             checked = checked,
-                            onCheckedChange = { on ->
-                                core.update { a -> a.copy(sel = if (on) a.sel + e.id else a.sel - e.id) }
-                            },
+                            onCheckedChange = { on -> core.toggleSel(e.id, on) },
                         )
                         Column(
                             Modifier
@@ -110,6 +118,7 @@ fun CatalogScreen(core: TrainerCore) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Tag(cat.knee.getValue(e.knee).label, accent = e.knee != "frei")
                         Tag(cat.pos(e).label)
+                        if (app.plan.ex.contains(e.id)) Tag("im Plan", accent = true)
                     }
                     if (expanded) {
                         ImagePair(e.images, e.name)

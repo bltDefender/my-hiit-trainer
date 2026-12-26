@@ -1,5 +1,7 @@
 package de.bltdefender.hiit
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,15 +14,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,10 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private fun <T> List<T>.swap(a: Int, b: Int): List<T> {
     if (a !in indices || b !in indices) return this
@@ -43,16 +49,18 @@ private fun <T> List<T>.swap(a: Int, b: Int): List<T> {
     return m
 }
 
+private fun fmt(pattern: String, at: Long): String = SimpleDateFormat(pattern, Locale.GERMANY).format(Date(at))
+
 @Composable
-fun PlanScreen(core: TrainerCore) {
+fun PlanScreen(core: TrainerCore, onCatalog: () -> Unit) {
     val cat = core.catalog
     val app = core.app
-    var addFor by remember { mutableStateOf(-1) }
-    var confirmReset by remember { mutableStateOf(false) }
-    var confirmClear by remember { mutableStateOf(-1) }
+    val plan = app.plan
+    var showAdd by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
 
-    fun setRound(i: Int, f: (RoundCfg) -> RoundCfg) =
-        core.update { a -> a.copy(rounds = a.rounds.mapIndexed { k, r -> if (k == i) f(r) else r }) }
+    fun setTimes(i: Int, f: (RoundTimes) -> RoundTimes) =
+        core.editPlan { p -> p.copy(times = p.times.mapIndexed { k, t -> if (k == i) f(t) else t }) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -60,112 +68,151 @@ fun PlanScreen(core: TrainerCore) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text("Plan", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            Text("Pläne", fontSize = 28.sp, fontWeight = FontWeight.Bold)
             Text(
-                "Zeiten und Übungen pro Runde. Hinzufügen geht aus dem ganzen Katalog.",
+                "Ein Plan gilt für einen Termin. Seine Übungen laufen in allen drei Runden, nur die Zeiten sind je Runde einstellbar.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        items(app.rounds.size) { i ->
-            val r = app.rounds[i]
+        items(app.plans.sortedBy { it.at }, key = { it.id }) { p ->
+            val active = p.id == plan.id
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable { core.selectPlan(p.id) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        (if (active) "● " else "") + p.name,
+                        fontSize = 17.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                    )
+                    Text(
+                        fmtAt(p.at) + ", ${p.ex.size} Übungen",
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { core.newPlan() }) { Text("Neuer Plan") }
+                OutlinedButton(onClick = { core.copyPlan() }) { Text("Kopieren") }
+                TextButton(onClick = { confirmDelete = true }, enabled = app.plans.size > 1) { Text("Löschen") }
+            }
+        }
+        item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
+        item {
+            Text("Aktiver Plan", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            OutlinedTextField(
+                value = plan.name,
+                onValueChange = { v -> core.editPlan { it.copy(name = v) } },
+                label = { Text("Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Stepper(
+                    "Tag", fmt("EEE dd.MM.yy", plan.at),
+                    onMinus = { core.editPlan { it.copy(at = Plans.shiftDays(it.at, -1)) } },
+                    onPlus = { core.editPlan { it.copy(at = Plans.shiftDays(it.at, 1)) } },
+                    modifier = Modifier.weight(1f),
+                )
+                Stepper(
+                    "Uhrzeit", fmt("HH:mm", plan.at),
+                    onMinus = { core.editPlan { it.copy(at = Plans.shiftMinutes(it.at, -15)) } },
+                    onPlus = { core.editPlan { it.copy(at = Plans.shiftMinutes(it.at, 15)) } },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        items(plan.times.size) { i ->
+            val t = plan.times[i]
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Runde ${i + 1}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Runde ${i + 1}, " + Engine.fmtMin(Engine.estSeconds(RoundCfg(t.work, t.rest, plan.ex), app.set.prep)),
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Stepper(
-                            "Übung", "${r.work} s",
-                            onMinus = { setRound(i) { it.copy(work = (it.work - 5).coerceIn(5, 300)) } },
-                            onPlus = { setRound(i) { it.copy(work = (it.work + 5).coerceIn(5, 300)) } },
+                            "Übung", "${t.work} s",
+                            onMinus = { setTimes(i) { it.copy(work = it.work - 5) } },
+                            onPlus = { setTimes(i) { it.copy(work = it.work + 5) } },
                             modifier = Modifier.weight(1f),
-                            minusEnabled = r.work > 5, plusEnabled = r.work < 300,
+                            minusEnabled = t.work > 5, plusEnabled = t.work < 300,
                         )
                         Stepper(
-                            "Pause", "${r.rest} s",
-                            onMinus = { setRound(i) { it.copy(rest = (it.rest - 5).coerceIn(0, 300)) } },
-                            onPlus = { setRound(i) { it.copy(rest = (it.rest + 5).coerceIn(0, 300)) } },
+                            "Pause", "${t.rest} s",
+                            onMinus = { setTimes(i) { it.copy(rest = it.rest - 5) } },
+                            onPlus = { setTimes(i) { it.copy(rest = it.rest + 5) } },
                             modifier = Modifier.weight(1f),
-                            minusEnabled = r.rest > 0, plusEnabled = r.rest < 300,
+                            minusEnabled = t.rest > 0, plusEnabled = t.rest < 300,
                         )
-                    }
-                    Text(
-                        "${r.ex.size} Übungen, " + Engine.fmtMin(Engine.estSeconds(r, app.set.prep)),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    r.ex.forEachIndexed { k, id ->
-                        val e = cat.byId[id] ?: return@forEachIndexed
-                        HorizontalDivider()
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text("${k + 1}. ${e.name}")
-                                Text(
-                                    "${cat.pos(e).label}, ${cat.knee.getValue(e.knee).label}",
-                                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            SmallBtn("▲", "Nach oben", k > 0) { setRound(i) { it.copy(ex = it.ex.swap(k, k - 1)) } }
-                            SmallBtn("▼", "Nach unten", k < r.ex.size - 1) { setRound(i) { it.copy(ex = it.ex.swap(k, k + 1)) } }
-                            SmallBtn("✕", "Entfernen", true) {
-                                setRound(i) { it.copy(ex = it.ex.filterIndexed { n, _ -> n != k }) }
-                            }
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { addFor = i }) { Text("Übungen hinzufügen") }
-                        OutlinedButton(
-                            onClick = { setRound(i) { it.copy(ex = Engine.sortByPosition(it.ex, cat)) } },
-                            enabled = r.ex.size > 1,
-                        ) { Text("Nach Position ordnen") }
-                    }
-                    if (r.ex.isNotEmpty()) {
-                        TextButton(onClick = { confirmClear = i }) { Text("Runde leeren") }
                     }
                 }
             }
         }
         item {
-            OutlinedButton(onClick = { confirmReset = true }, modifier = Modifier.fillMaxWidth()) {
-                Text("Vorschlag laden")
+            Text("Übungen (${plan.ex.size})", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onCatalog) { Text("Aus Katalog wählen") }
+                OutlinedButton(onClick = { showAdd = true }) { Text("Hinzufügen") }
+            }
+            OutlinedButton(
+                onClick = { core.editPlan { it.copy(ex = Engine.sortByPosition(it.ex, cat)) } },
+                enabled = plan.ex.size > 1,
+                modifier = Modifier.padding(top = 8.dp),
+            ) { Text("Nach Position ordnen") }
+        }
+        items(plan.ex.size) { k ->
+            val e = cat.byId[plan.ex[k]]
+            if (e != null) {
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${k + 1}. ${e.name}")
+                        Text(
+                            "${cat.pos(e).label}, ${cat.knee.getValue(e.knee).label}",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    SmallBtn("▲", k > 0) { core.editPlan { it.copy(ex = it.ex.swap(k, k - 1)) } }
+                    SmallBtn("▼", k < plan.ex.size - 1) { core.editPlan { it.copy(ex = it.ex.swap(k, k + 1)) } }
+                    SmallBtn("✕", true) { core.editPlan { it.copy(ex = it.ex.filterIndexed { n, _ -> n != k }) } }
+                }
+                HorizontalDivider()
             }
         }
     }
 
-    if (addFor >= 0) AddExercisesDialog(core, addFor) { addFor = -1 }
+    if (showAdd) AddExercisesDialog(core) { showAdd = false }
 
-    if (confirmReset) {
+    if (confirmDelete) {
         AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            title = { Text("Vorschlag laden?") },
-            text = { Text("Der aktuelle Plan wird durch drei Einstiegsrunden ersetzt.") },
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Plan \"${plan.name}\" löschen?") },
+            text = { Text("Der Plan wird entfernt. Der Verlauf bleibt erhalten.") },
             confirmButton = {
                 TextButton(onClick = {
-                    core.update { it.copy(rounds = Presets.rounds) }
-                    confirmReset = false
-                }) { Text("Laden") }
+                    core.deletePlan(plan.id)
+                    confirmDelete = false
+                }) { Text("Löschen") }
             },
-            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Abbrechen") } },
-        )
-    }
-    if (confirmClear >= 0) {
-        val ci = confirmClear
-        AlertDialog(
-            onDismissRequest = { confirmClear = -1 },
-            title = { Text("Runde ${ci + 1} leeren?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    setRound(ci) { it.copy(ex = emptyList()) }
-                    confirmClear = -1
-                }) { Text("Leeren") }
-            },
-            dismissButton = { TextButton(onClick = { confirmClear = -1 }) { Text("Abbrechen") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Abbrechen") } },
         )
     }
 }
 
 @Composable
-private fun SmallBtn(label: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
+private fun SmallBtn(label: String, enabled: Boolean, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         enabled = enabled,
@@ -174,21 +221,25 @@ private fun SmallBtn(label: String, desc: String, enabled: Boolean, onClick: () 
     ) { Text(label, fontSize = 18.sp) }
 }
 
+/** Übungen direkt im aktiven Plan an- und abwählen. */
 @Composable
-private fun AddExercisesDialog(core: TrainerCore, round: Int, onClose: () -> Unit) {
+private fun AddExercisesDialog(core: TrainerCore, onClose: () -> Unit) {
     val cat = core.catalog
     var q by remember { mutableStateOf("") }
     var group by remember { mutableStateOf("") }
-    val inRound = core.app.rounds[round].ex
+    val inPlan = core.app.plan.ex
     val list = cat.exercises.filter {
         (group.isEmpty() || it.group == group) &&
             (q.isBlank() || it.name.contains(q.trim(), ignoreCase = true))
     }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Runde ${round + 1}: Übungen", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text(
+                        "Plan: ${inPlan.size} Übungen",
+                        fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f),
+                    )
                     Button(onClick = onClose) { Text("Fertig") }
                 }
                 OutlinedTextField(
@@ -201,25 +252,22 @@ private fun AddExercisesDialog(core: TrainerCore, round: Int, onClose: () -> Uni
                 }
                 LazyColumn(Modifier.weight(1f)) {
                     items(list, key = { it.id }) { e ->
-                        val n = inRound.count { it == e.id }
+                        val checked = inPlan.contains(e.id)
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 56.dp)
+                                .clickable { core.togglePlanExercise(e.id, !checked) },
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Checkbox(checked = checked, onCheckedChange = { on -> core.togglePlanExercise(e.id, on) })
                             Column(Modifier.weight(1f)) {
                                 Text(e.name)
                                 Text(
-                                    "${cat.groupName(e.group)}, ${cat.knee.getValue(e.knee).label}" +
-                                        (if (core.app.sel.contains(e.id)) ", im Katalog gewählt" else ""),
+                                    "${cat.groupName(e.group)}, ${cat.knee.getValue(e.knee).label}",
                                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            if (n > 0) Text("×$n  ", color = MaterialTheme.colorScheme.primary)
-                            OutlinedButton(onClick = {
-                                core.update { a ->
-                                    a.copy(rounds = a.rounds.mapIndexed { k, r -> if (k == round) r.copy(ex = r.ex + e.id) else r })
-                                }
-                            }) { Text("+") }
                         }
                         HorizontalDivider()
                     }

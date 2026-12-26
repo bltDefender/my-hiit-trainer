@@ -1,0 +1,1 @@
+Pläne mit Datum und Uhrzeit: Übungen gelten für alle drei Runden, Zeiten je Runde. Neue Pläne anlegen oder kopieren. Katalog-Haken folgen dem aktiven Plan, "In Plan übernehmen" schreibt die Auswahl in den Plan. "Plan starten" auf der Startseite.

@@ -1,8 +1,8 @@
 package de.bltdefender.hiit
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PlayArrow
@@ -32,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -80,7 +80,7 @@ fun HiitApp(core: TrainerCore) {
         Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
                 0 -> HomeScreen(core, onPlan = { tab = 1 })
-                1 -> PlanScreen(core)
+                1 -> PlanScreen(core, onCatalog = { tab = 2 })
                 2 -> CatalogScreen(core)
                 else -> SetupScreen(core)
             }
@@ -92,7 +92,8 @@ fun HiitApp(core: TrainerCore) {
 fun HomeScreen(core: TrainerCore, onPlan: () -> Unit) {
     val app = core.app
     val cat = core.catalog
-    val anyReady = app.rounds.any { it.ex.isNotEmpty() }
+    val plan = app.plan
+    val ready = plan.ex.isNotEmpty()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -100,38 +101,51 @@ fun HomeScreen(core: TrainerCore, onPlan: () -> Unit) {
     ) {
         item {
             Text("HIIT Trainer", fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "Drei Runden, je eigene Zeiten. Nach jeder Runde startest du die nächste selbst.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
-        itemsIndexedRounds(app.rounds) { i, r ->
+        item {
             Card(
                 Modifier.fillMaxWidth(),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Runde ${i + 1}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text(plan.name, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text(fmtAt(plan.at), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    app.rounds.forEachIndexed { i, r ->
+                        Text("Runde ${i + 1}: ${r.work} s Übung, ${r.rest} s Pause, " + Engine.fmtMin(Engine.estSeconds(r, app.set.prep)))
+                    }
                     Text(
-                        "${r.work} s Übung, ${r.rest} s Pause, ${r.ex.size} Übungen, " +
-                            Engine.fmtMin(Engine.estSeconds(r, app.set.prep)),
-                    )
-                    Text(
-                        r.ex.mapNotNull { cat.byId[it]?.name }.joinToString(", ").ifEmpty { "Noch keine Übungen gewählt" },
+                        if (ready) plan.ex.mapNotNull { cat.byId[it]?.name }.joinToString(", ") else "Noch keine Übungen im Plan.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 14.sp,
                     )
                     Button(
-                        onClick = { core.startRound(i) },
-                        enabled = r.ex.isNotEmpty(),
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) { Text("Runde ${i + 1} starten", fontSize = 17.sp) }
+                        onClick = { if (ready) core.startRound(0) else onPlan() },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    ) { Text(if (ready) "Plan starten" else "Plan bearbeiten", fontSize = 18.sp) }
                 }
             }
         }
-        if (!anyReady) {
+        if (app.plans.size > 1) {
             item {
-                Button(onClick = onPlan, modifier = Modifier.fillMaxWidth()) { Text("Plan bearbeiten") }
+                Text("Weitere Pläne", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+            }
+            items(app.plans.filter { it.id != plan.id }.sortedBy { it.at }, key = { it.id }) { p ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable { core.selectPlan(p.id) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(p.name, fontSize = 16.sp)
+                        Text(
+                            fmtAt(p.at) + ", ${p.ex.size} Übungen",
+                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text("Wählen", color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
         item {
@@ -157,9 +171,5 @@ fun HomeScreen(core: TrainerCore, onPlan: () -> Unit) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedRounds(
-    l: List<RoundCfg>,
-    content: @Composable (Int, RoundCfg) -> Unit,
-) {
-    items(l.size) { i -> content(i, l[i]) }
-}
+/** Datum und Uhrzeit eines Plans, zum Beispiel "Sa, 27.12.2026 18:00". */
+fun fmtAt(at: Long): String = SimpleDateFormat("EEE, dd.MM.yyyy HH:mm", Locale.GERMANY).format(Date(at))
