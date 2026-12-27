@@ -1,12 +1,13 @@
 # HIIT Trainer
 
-Native Android-App (Kotlin, Jetpack Compose) für HIIT mit drei Runden. Jede Runde hat eigene Übungs- und Pausenzeiten und eine eigene Übungsliste. Der Katalog enthält 39 kniefreundliche Übungen mit Fotos, Muskelkarte und Kniebewertung. Die App sagt die Position der nächsten Übung an (Rücken, Vierfüßler, Stütz und so weiter).
+Native Android-App (Kotlin, Jetpack Compose) für HIIT mit drei Runden. Ein Plan hat eine Übungsliste für alle Runden und je Runde eigene Übungs- und Pausenzeiten. Der Katalog enthält 39 kniefreundliche Übungen mit Fotos, Muskelkarte und Kniebewertung. Die App sagt die Position der nächsten Übung an (Rücken, Vierfüßler, Stütz und so weiter).
 
 Keine Google-Dienste, kein Spotify-SDK, keine Tracker. Alle Bibliotheken sind AndroidX und Material3 (Apache-2.0).
 
 ## Funktionen
 
-- 3 Runden, je Runde Übungszeit, Pausenzeit und Übungsliste einstellbar
+- Pläne mit Datum und Uhrzeit (anlegen, kopieren). Ein Plan hat eine Übungsliste für alle 3 Runden, je Runde eigene Übungs- und Pausenzeit
+- Katalog-Haken folgen dem aktiven Plan, "In Plan übernehmen" schreibt die Auswahl in den Plan
 - Eine Runde läuft ohne Unterbrechung durch. Die nächste Runde startest du von Hand.
 - Großer Timer, nächste Übung und Startposition im Blick
 - Signaltöne und Sprachansage über den Alarm-Kanal, damit sie bei leiser Musik laut bleiben
