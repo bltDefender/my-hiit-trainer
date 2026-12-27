@@ -22,7 +22,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +52,10 @@ private object ImageCache {
 @Composable
 fun AssetImage(path: String, description: String, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val bmp by produceState<ImageBitmap?>(initialValue = ImageCache.map.get(path), path) {
-        if (value == null) {
+    // Der Zustand hängt am Pfad: Bei einem neuen Pfad verschwindet das alte Bild sofort.
+    var bmp by remember(path) { mutableStateOf(ImageCache.map.get(path)) }
+    LaunchedEffect(path) {
+        if (bmp == null) {
             val loaded = withContext(Dispatchers.IO) {
                 try {
                     // Große Fotos (ab 800 px Breite) halbiert laden, das spart Speicher.
@@ -63,7 +68,7 @@ fun AssetImage(path: String, description: String, modifier: Modifier = Modifier)
                 }
             }
             if (loaded != null) ImageCache.map.put(path, loaded)
-            value = loaded
+            bmp = loaded
         }
     }
     val b = bmp

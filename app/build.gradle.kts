@@ -20,8 +20,8 @@ android {
         applicationId = "de.bltdefender.hiit"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
     }
 
     signingConfigs {
@@ -68,11 +68,10 @@ android {
     }
 }
 
-// Lädt fehlende Bilder und den Gradle-Wrapper (siehe scripts/setup.sh). Übersprungen, wenn alles da ist.
+// Lädt fehlende Bilder und erneuert Zeichnungen nach Änderungen (siehe scripts/setup.sh).
+// Das Skript prüft selbst, was fehlt, und braucht kein Netz, wenn alles da ist.
 val fetchAssets by tasks.registering(Exec::class) {
-    val imgDir = layout.projectDirectory.dir("src/main/assets/img").asFile
     val script = rootProject.file("scripts/setup.sh")
-    onlyIf { !imgDir.isDirectory || (imgDir.listFiles()?.size ?: 0) < 62 }
     commandLine("bash", script.absolutePath)
 }
 tasks.named("preBuild") { dependsOn(fetchAssets) }

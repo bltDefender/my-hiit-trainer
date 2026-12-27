@@ -24,6 +24,8 @@ data class RunUi(
     val chip: String,
     val note: String,
     val images: List<String>,
+    /** Hinweis, wenn das Foto nur eine verwandte Übung zeigt. */
+    val imageNote: String,
 )
 
 /** Anzeige-Daten nach einer Runde. */
@@ -167,7 +169,7 @@ class TrainerCore(
         run = when (st.kind) {
             Kind.PREP -> {
                 val e = ex[0]
-                RunUi(roundIdx, st.kind, "Bereit", "$total Übungen", "Als Nächstes: ${e.name}", catalog.pos(e).cue, "", e.images)
+                RunUi(roundIdx, st.kind, "Bereit", "$total Übungen", "Als Nächstes: ${e.name}", catalog.pos(e).cue, "", e.images, e.imageNote)
             }
             Kind.WORK -> {
                 val e = ex[st.i]
@@ -178,7 +180,7 @@ class TrainerCore(
                     (if (r.rest > 0) "Danach ${r.rest} s Pause, dann ${nx.name}" else "Danach: ${nx.name}") +
                         (if (nx.position != e.position) ", ${catalog.pos(nx).label}" else "")
                 }
-                RunUi(roundIdx, st.kind, "Übung", "${st.i + 1} von $total", e.name, catalog.pos(e).label, note, e.images)
+                RunUi(roundIdx, st.kind, "Übung", "${st.i + 1} von $total", e.name, catalog.pos(e).label, note, e.images, e.imageNote)
             }
             Kind.REST -> {
                 val cur = ex[st.i]
@@ -190,7 +192,7 @@ class TrainerCore(
                 }
                 RunUi(
                     roundIdx, st.kind, "Pause", "${st.i + 1} von $total geschafft",
-                    "Als Nächstes: ${nx.name}", posCue(catalog, cur.position, nx).chip, note, nx.images,
+                    "Als Nächstes: ${nx.name}", posCue(catalog, cur.position, nx).chip, note, nx.images, nx.imageNote,
                 )
             }
         }

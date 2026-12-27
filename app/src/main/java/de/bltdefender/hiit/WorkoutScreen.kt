@@ -105,7 +105,10 @@ private fun RunPanel(core: TrainerCore, run: RunUi, fg: Color, onEnd: () -> Unit
         if (run.note.isNotEmpty()) {
             Text(run.note, color = fg, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
-        if (run.images.isNotEmpty()) ImagePair(run.images, run.title, Modifier.heightIn(max = 140.dp))
+        if (run.images.isNotEmpty()) ImagePair(run.images, run.title)
+        if (run.imageNote.isNotEmpty()) {
+            Text(run.imageNote, color = fg, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val btn = ButtonDefaults.outlinedButtonColors(contentColor = fg)
             OutlinedButton(
