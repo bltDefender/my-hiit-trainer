@@ -231,8 +231,9 @@ class Fig:
         o += stroke([self.at(sh, el, t, x) for t, x in ((.38, .020), (.46, 0), (.38, -.020))])
         return o + stroke([self.at(el, wrist, t, x * sx) for t, x in ((.12, .004), (.3, .006), (.46, 0))])
 
-    def front(self, hip, legs, arms, tip=False, arms_behind=False):
-        """hip = Beckenmitte. legs und arms: je (links, rechts) als Punktlisten relativ zur Figur (Anteile von S)."""
+    def front(self, hip, legs, arms, tip=False, arms_behind=False, back=False, short=False):
+        """hip = Beckenmitte. legs und arms: je (links, rechts) als Punktlisten relativ zur Figur (Anteile von S).
+        back = Ansicht von hinten oder oben, short = Oberarm verkürzt (Stütz von oben gesehen)."""
         s = self.s
         def p(x, y):
             return hip[0] + x * s, hip[1] - y * s
@@ -240,7 +241,7 @@ class Fig:
         arm = ""
         for sx, (el, wr) in zip((-1, 1), arms):
             sh = p(sx * .100, .262)
-            e2 = add(sh, unit(sh, el), UPPER * s)
+            e2 = el if short else add(sh, unit(sh, el), UPPER * s)
             arm += self.arm_front(sh, e2, wr, sx)
         if arms_behind:
             o += arm
@@ -252,18 +253,23 @@ class Fig:
         ears = [(circ(p(sx * .051, .404), .012 * s), SKIN) for sx in (-1, 1)]
         o += group([(neck, SKIN)]) + group(ears + [(face, SKIN)])
         hair = smooth([p(-.051, .412), p(-.054, .452), p(-.030, .482), p(.004, .488), p(.036, .478), p(.054, .450), p(.051, .412), p(.042, .440), p(.010, .450), p(-.034, .444)])
+        if back:
+            hair = smooth([p(0, .490), p(.040, .474), p(.054, .425), p(.046, .378), p(.024, .356), p(-.024, .356), p(-.046, .378), p(-.054, .425), p(-.040, .474)])
         o += f'<path d="{hair}" fill="{HAIR}"/>'
-        for sx in (-1, 1):
+        for sx in () if back else (-1, 1):
             o += stroke([p(sx * .012, .424), p(sx * .022, .428), p(sx * .032, .423)], INK, 2.6) + stroke([p(sx * .019, .411), p(sx * .025, .411)], INK, 3.8)
-        o += stroke([p(.002, .405), p(.007, .388), p(-.003, .386)], SHADE, 2.2) + stroke([p(-.014, .368), p(0, .365), p(.014, .368)], INK, 2.2)
+        if not back:
+            o += stroke([p(.002, .405), p(.007, .388), p(-.003, .386)], SHADE, 2.2) + stroke([p(-.014, .368), p(0, .365), p(.014, .368)], INK, 2.2)
         # Rumpf
         half = [(.040, .302), (.078, .288), (.092, .262), (.094, .215), (.086, .165), (.073, .105), (.076, .050), (.086, .010)]
         body = smooth([p(x, y) for x, y in half] + [p(-x, y) for x, y in reversed(half)])
         o += group([(body, SHIRT)])
-        o += f'<path d="{smooth([p(-.040, .306), p(0, .264), p(.040, .306), p(0, .314)])}" fill="{SKIN}"/>'
+        dip = .292 if back else .264
+        o += f'<path d="{smooth([p(-.040, .306), p(0, dip), p(.040, .306), p(0, .314)])}" fill="{SKIN}"/>'
         for sx in (-1, 1):
-            o += stroke([p(sx * .082, .205), p(sx * .045, .188), p(sx * .006, .198)], SHIRT_LINE)
-        o += stroke([p(0, .185), p(0, .060)], SHIRT_LINE)
+            o += stroke([p(sx * .036, .240), p(sx * .030, .195), p(sx * .062, .165)] if back
+                        else [p(sx * .082, .205), p(sx * .045, .188), p(sx * .006, .198)], SHIRT_LINE)
+        o += stroke([p(0, .255 if back else .185), p(0, .060)], SHIRT_LINE)
         pel = smooth([p(-.074, .042), p(.074, .042), p(.087, .005), p(.090, -.04), p(.030, -.055), p(0, -.040), p(-.030, -.055), p(-.090, -.04), p(-.087, .005)])
         sh = [(pel, SHORTS)]
         for sx, (kn, _) in zip((-1, 1), legs):
@@ -427,6 +433,127 @@ P["hollow-hold"].append(panel(
     F.side(hip, 251, ((hip[0] + .468 * S, LY - .125 * S), {"foot": -62}), ((hip[0] + .468 * S, LY - .135 * S), {"foot": -62}),
            ((hip[0] - .55 * S, LY - .215 * S), {}), ((hip[0] - .55 * S, LY - .235 * S), {}), curve=.022, head=238, arm_behind=True),
     extra=arrow((520, 250), (520, 190)) + arrow((95, 210), (95, 150))))
+
+# ----- Varianten, die sonst dasselbe Foto wie eine andere Übung hätten -----
+
+GLYPH = {"2": [[(0, .25), (.12, .05), (.38, .02), (.52, .22), (.35, .55), (0, 1), (.55, 1)]],
+         "3": [[(0, .12), (.25, 0), (.5, .15), (.42, .42), (.2, .48), (.46, .55), (.54, .8), (.28, 1), (0, .88)]],
+         "s": [[(.42, .5), (.2, .42), (.03, .55), (.22, .7), (.42, .84), (.22, 1), (0, .92)]]}
+
+
+def seconds(n, x, y, h=54):
+    """Dauer als Linienzeichen, damit keine Schriftart nötig ist."""
+    o = ""
+    for ch, dx in ((n, 0), ("s", .85)):
+        for g in GLYPH[ch]:
+            o += stroke([(x + (dx + a) * h, y + b * h) for a, b in g], ACC, 8)
+    return o
+
+
+F = Fig(335)
+S = F.s
+LEG = (THIGH + SHIN) * S
+
+
+def squat(up=0.0, extra=""):
+    """Kniebeuge von der Seite, Knie etwa im rechten Winkel. up = höher in Pixeln."""
+    hip = (244 + up * .35, GY - 94 - up)
+    neck = add(hip, polar(146), TORSO * S)
+    hand = (neck[0] + .295 * S, neck[1] + .035 * S)
+    return panel(F.side(hip, 146, ((302, GY), {}), ((314, GY), {}), (hand, {}), ((hand[0] + 5, hand[1] - 5), {}), head=164), extra=extra)
+
+
+def upright(tip=False, extra=""):
+    lift = .055 * S if tip else 0
+    hip = (290, GY - LEG * .996 - lift)
+    foot = {"foot": 40} if tip else {}
+    hand = (hip[0] + .30 * S, hip[1] - .235 * S)
+    return panel(F.side(hip, 180, ((290, GY - lift), foot), ((301, GY - lift), foot), (hand, {}), ((hand[0] + 5, hand[1] - 5), {})), extra=extra)
+
+
+def pause_sign(x, y):
+    return "".join(f'<rect x="{x + d}" y="{y}" width="14" height="54" rx="4" fill="{ACC}"/>' for d in (0, 26))
+
+
+P["tempo-squat"] = [squat(extra=arrow((130, 120), (130, 230)) + seconds("3", 28, 145)), upright(True, arrow((190, 230), (190, 120)))]
+P["pause-squat"] = [upright(), squat(extra=pause_sign(60, 145) + seconds("2", 122, 145))]
+P["squat-pulse"] = [squat(extra=arrow((150, 270), (150, 220))), squat(24, arrow((150, 220), (150, 270)))]
+
+# Star Reach Squat: unten Kniebeuge, oben Arme als Stern und auf die Zehen
+hip = (300, GY - LEG * .62)
+P["star-reach-squat"] = [panel(F.front(hip, [((300 + sx * .165 * S, hip[1] + .085 * S), (300 + sx * .125 * S, GY)) for sx in (-1, 1)], hands_front(hip)))]
+E = Fig(300)
+TY = FLOOR - .060 * E.s
+hip = (300, TY - (THIGH + SHIN) * E.s * .985)
+legs = []
+for sx in (-1, 1):
+    h, an = (300 + sx * .050 * E.s, hip[1]), (300 + sx * .125 * E.s, TY)
+    legs.append((add(h, unit(h, an), THIGH * E.s), an))
+P["star-reach-squat"].append(panel(
+    E.front(hip, legs, [((300 + sx * .235 * E.s, hip[1] - .375 * E.s), (300 + sx * .335 * E.s, hip[1] - .488 * E.s)) for sx in (-1, 1)], tip=True, arms_behind=True),
+    extra=arrow((455, 200), (505, 150)) + arrow((145, 200), (95, 150))))
+
+# Hand-Release Push-up und Shoulder Tap: Hochstütz von der Seite
+L = Fig(385)
+toe = FLOOR - 38
+hip = (322, 268)
+
+
+def high_plank(near, extra=""):
+    return panel(L.side(hip, 107, ((144, toe), {"foot": 58}), ((150, toe), {"foot": 58}), near, ((440, FLOOR - 7), {"flat": 90}), head=112), extra=extra)
+
+
+support = ((431, FLOOR - 6), {"flat": 90})
+P["hand-release-push-up"] = [
+    high_plank(support),
+    panel(L.side((322, FLOOR - 27), 93, ((133, toe + 2), {"foot": 58}), ((139, toe + 2), {"foot": 58}), ((408, FLOOR - 34), {"flat": 90}), None, head=104),
+          extra=arrow((420, 270), (420, 205))),
+]
+P["plank-shoulder-tap"] = [high_plank(support), high_plank(((432, 262), {"bend": -1}), arrow((500, 330), (470, 285)))]
+
+
+# Ansichten von oben: Figur liegt quer auf einer Matte
+def top_view(body, extra=""):
+    o = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}"><rect width="{W}" height="{H}" fill="#d3d7dc"/>'
+    o += '<rect x="22" y="92" width="556" height="216" rx="12" fill="#a9bcae" stroke="#8ba292" stroke-width="3"/>'
+    return o + f'<g transform="rotate(90 300 200)">{body}</g>' + extra + "</svg>"
+
+
+T = Fig(400)
+hip = (300, 212)
+
+
+def top_legs(out=0.0):
+    r = []
+    for sx, w in ((-1, .06), (1, .06 + out)):
+        h = (hip[0] + sx * .050 * T.s, hip[1])
+        d = unit(h, (hip[0] + sx * w * T.s, hip[1] + .485 * T.s))
+        r.append((add(h, d, THIGH * T.s), add(h, d, (THIGH + SHIN) * T.s)))
+    return r
+
+
+fore = [((hip[0] + sx * .108 * T.s, hip[1] - .300 * T.s), (hip[0] + sx * .100 * T.s, hip[1] - .445 * T.s)) for sx in (-1, 1)]
+P["plank-step-out"] = [
+    top_view(T.front(hip, top_legs(), fore, arms_behind=True, back=True, short=True)),
+    top_view(T.front(hip, top_legs(.17), fore, arms_behind=True, back=True, short=True), arrow((78, 326), (78, 384))),
+]
+
+
+def wings(a, b):
+    """Arme gestreckt: a, b = Winkel von Ober- und Unterarm, 0 = zu den Füßen, 180 = zum Kopf."""
+    r = []
+    for sx in (-1, 1):
+        sh = (hip[0] + sx * .100 * T.s, hip[1] - .262 * T.s)
+        u, v = polar(a), polar(b)
+        el = (sh[0] + sx * u[0] * UPPER * T.s, sh[1] + u[1] * UPPER * T.s)
+        r.append((el, (el[0] + sx * v[0] * FORE * T.s, el[1] + v[1] * FORE * T.s)))
+    return r
+
+
+P["reverse-snow-angel"] = [
+    top_view(T.front(hip, top_legs(), wings(18, 8), back=True)),
+    top_view(T.front(hip, top_legs(), wings(140, 158), back=True, arms_behind=True), arrow((330, 335), (400, 350)) + arrow((330, 65), (400, 50))),
+]
 
 os.makedirs(OUT, exist_ok=True)
 n = 0

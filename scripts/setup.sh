@@ -64,7 +64,7 @@ echo "3/3 Zeichnungen"
 # Dateien mit führendem Punkt landen nicht im APK.
 stamp="$IMG/.drawings.sha256"
 draw_hash="$(sha256 "$ROOT/scripts/make_drawings.py")"
-if [ "$FORCE" = 0 ] && [ "$(cat "$stamp" 2>/dev/null)" = "$draw_hash" ] && [ "$(ls "$IMG"/pic-*.png 2>/dev/null | wc -l)" -ge 18 ]; then
+if [ "$FORCE" = 0 ] && [ "$(cat "$stamp" 2>/dev/null)" = "$draw_hash" ] && [ "$(ls "$IMG"/pic-*.png 2>/dev/null | wc -l)" -ge 34 ]; then
   echo "    bereits vorhanden"
 else
   svg_dir="$(mktemp -d)"
