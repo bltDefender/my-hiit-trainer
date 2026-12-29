@@ -119,6 +119,10 @@ fun SetupScreen(core: TrainerCore) {
             TextButton(onClick = { confirmReset = true }, modifier = Modifier.padding(top = 8.dp)) {
                 Text("Alles zurücksetzen")
             }
+            val version = remember {
+                try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
+            }
+            Text("Version $version", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
